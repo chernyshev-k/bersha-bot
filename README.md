@@ -1,66 +1,82 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Берша
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Telegram-бот и мини-приложение MAX для поиска автомобилей в Google Sheets.
 
-## About Laravel
+## Требования
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- PHP 8.3 или новее с расширениями, которые проверяет Composer.
+- Node.js 22.12 или новее для сборки frontend.
+- Laravel 13. Версии зависимостей зафиксированы в `composer.lock`.
+- Доступ сервисного аккаунта Google к нужной таблице.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Локальный запуск
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+```sh
+composer install
+cp .env.example .env
+php artisan key:generate
+```
 
-## Learning Laravel
+Копируйте `.env.example` только при отсутствии собственного `.env`. Сохраните существующий `APP_KEY` при обновлении работающего приложения.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+Настройте подключение к БД для Telegram-бота. Mini-app не использует таблицы Telegram и не требует новых миграций.
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+## Мини-приложение MAX
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Страница доступна по пути `/max/mini-app`. Она использует MAX Bridge и проверяет подпись `initData` на сервере по алгоритму из [документации MAX](https://dev.max.ru/docs/webapps/validation).
 
-## Laravel Sponsors
+Заполните `.env`:
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+```dotenv
+MAX_BOT_TOKEN=
+MAX_ALLOWED_USER_IDS=123456789,987654321
+POST_SPREADSHEET_ID=
+MAX_AUTO_SHEET="Ответы на форму (1)"
+```
 
-### Premium Partners
+`MAX_ALLOWED_USER_IDS` содержит идентификаторы MAX, а не Telegram. Пустой список запрещает доступ всем пользователям. Пользователь с корректной подписью, которому не выдали доступ, увидит свой MAX ID для передачи администратору.
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+Создайте новый ключ сервисного аккаунта в Google Cloud и поместите его в `storage/app/private/google/service-account.json`. Этот каталог исключён из Git. Ограничьте доступ к файлу правами `0600`. Для файла вне проекта задайте абсолютный путь в `GOOGLE_SERVICE_ACCOUNT_JSON_LOCATION`. Старый файл `storage/credentials.json` больше не используется и удалён из рабочей версии.
 
-## Contributing
+Столбцы таблицы соответствуют существующему боту: B содержит имя, C номер автомобиля, D дополнительные сведения.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Укажите публичный HTTPS-адрес с путём `/max/mini-app` в настройках мини-приложения на платформе MAX. Обычный браузер показывает страницу, но поиск доступен только при запуске через MAX. Подпись входа действует один час, после этого приложение нужно открыть заново.
 
-## Code of Conduct
+Поиск принимает от 3 до 12 символов, игнорирует регистр, пробелы и дефисы. Отображается не более 20 записей. Для входа и поиска действует общий лимит 20 запросов в минуту с одного IP, дополнительно к лимиту API. Каждый поиск загружает таблицу заново.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Клиент использует обычные CSS и JavaScript из `public`, сборка Vite для mini-app не нужна.
 
-## Security Vulnerabilities
+Для сборки остальных frontend-ресурсов используются Vite 8 и Laravel Vite Plugin 3. Версии зафиксированы в `package-lock.json`:
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```sh
+npm ci
+npm run build
+```
 
-## License
+## Laravel Boost
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Boost установлен как зависимость разработки. Настройки Codex находятся в `.codex/config.toml`, инструкции в `AGENTS.md`. После повторной установки зависимостей:
+
+```sh
+php artisan boost:install --guidelines --mcp --no-interaction
+```
+
+Boost включён только при `APP_ENV=local`. Для production используйте `APP_ENV=production`, `APP_DEBUG=false` и `composer install --no-dev --optimize-autoloader`.
+
+## Проверки
+
+```sh
+php artisan test --compact
+node --check public/max-mini-app.js
+composer validate --strict --no-check-publish
+composer audit
+npm audit
+```
+
+## Известные проблемы безопасности
+
+В истории Git остаются приватный ключ Google и токен внешнего API. Ключ удалён из рабочей версии, тестовые маршруты `/test` и `/test2` удалены из обоих файлов маршрутов. Секреты необходимо отозвать у провайдеров. Удаление файлов из текущей версии не отзывает ключи. Новый ключ Google подключён на сервере, доступ к таблице проверен. Отзыв старого ключа не подтверждён: Google IAM вернул `403 PERMISSION_DENIED`.
+
+Telegram webhook не проверяет секрет отправителя и пишет полные сообщения в журнал. Неиспользуемые парсеры отключают проверку TLS. По решению владельца эти части пока оставлены без изменений. Telegram-код также не согласован с миграциями полей `active` и `messages.code`.
+
+После обновления Vite и Laravel Vite Plugin проверка `npm audit` не выявила известных уязвимостей. Не публикуйте сервер разработки в интернете.

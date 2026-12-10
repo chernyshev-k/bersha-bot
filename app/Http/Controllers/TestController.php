@@ -2,14 +2,13 @@
 
 namespace App\Http\Controllers;
 
-
 use App\Exports\PatentsExport;
 use App\Models\Product;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
-use Symfony\Component\DomCrawler\Crawler;
 use Maatwebsite\Excel\Facades\Excel;
-use SapientPro\ImageComparatorLaravel\Facades\Comparator;
+use SapientPro\ImageComparator\ImageComparator;
+use Symfony\Component\DomCrawler\Crawler;
 
 ini_set('memory_limit', -1);
 set_time_limit(-1);
@@ -20,7 +19,7 @@ class TestController extends Controller
     {
         $url_orig = 'https://stalmetural.ru';
 
-        $request = HTTP::withoutVerifying()->get($url_orig . $product->url);
+        $request = Http::withoutVerifying()->get($url_orig.$product->url);
 
         $html = $request->body();
 
@@ -30,19 +29,19 @@ class TestController extends Controller
         $description = '';
         if ($crawler->filter('.characteristics-items')->count() > 0) {
             $characteristics = $crawler->filter('.characteristics-items .characteristic-item')->each(function (Crawler $node) {
-                return '<div><div>' . $node->filter('.characteristic-name')->text() . '</div><div>' . $node->filter('.characteristic-value')->text() . '</div></div>';
+                return '<div><div>'.$node->filter('.characteristic-name')->text().'</div><div>'.$node->filter('.characteristic-value')->text().'</div></div>';
             });
             $description = implode('', $characteristics);
         }
         $cost = filter_var($crawler->filter('.cost-val')->first()->text(), FILTER_SANITIZE_NUMBER_INT);
-        $src = $url_orig . $crawler->filter('.product-img-active')->first()->attr('src');
+        $src = $url_orig.$crawler->filter('.product-img-active')->first()->attr('src');
         $tmp = explode('/', $src);
         $name = $tmp[count($tmp) - 1];
 
-        if (!Storage::exists('public/images1/' . $name)) {
+        if (! Storage::exists('public/images1/'.$name)) {
             $response = Http::get($src);
             if ($response->successful()) {
-                Storage::put('public/images1/' . $name, $response->body());
+                Storage::put('public/images1/'.$name, $response->body());
             }
         }
 
@@ -60,7 +59,7 @@ class TestController extends Controller
     public function parse_page_fake($product)
     {
         $url_fake = 'https://smt-group.ru';
-        $request = HTTP::withoutVerifying()->get($url_fake . $product->url);
+        $request = Http::withoutVerifying()->get($url_fake.$product->url);
 
         if ($request->status() !== 200) {
             $product->update([
@@ -78,20 +77,20 @@ class TestController extends Controller
         $description = '';
         if ($crawler->filter('.product__description')->count() > 0) {
             $characteristics = $crawler->filter('.product__description li')->each(function (Crawler $node) {
-                return '<div><div>' . $node->filter('p')->eq(0)->text() . '</div><div>' . $node->filter('p')->eq(1)->text() . '</div></div>';
+                return '<div><div>'.$node->filter('p')->eq(0)->text().'</div><div>'.$node->filter('p')->eq(1)->text().'</div></div>';
             });
             $description = implode('', $characteristics);
         }
-        print_r($url_fake . $product->url);
+        print_r($url_fake.$product->url);
         $cost = filter_var($crawler->filter('div.product__price-base')->first()->text(), FILTER_SANITIZE_NUMBER_INT);
         $src = $crawler->filter('.product__image img')->first()->attr('src');
         $tmp = explode('/', $src);
         $name = $tmp[count($tmp) - 1];
 
-        if (!Storage::exists('public/images2/' . $name)) {
+        if (! Storage::exists('public/images2/'.$name)) {
             $response = Http::get($src);
             if ($response->successful()) {
-                Storage::put('public/images2/' . $name, $response->body());
+                Storage::put('public/images2/'.$name, $response->body());
             }
         }
 
@@ -112,34 +111,34 @@ class TestController extends Controller
         print_r("<div>" . md5_file($image1) . "</div>>");
         print_r("<div>" . md5_file($image2) . "</div>>");
         exit();*/
-        if ($product->img1 <> '' && $product->img2 <> '') {
-            $image1 = storage_path('app/public/images1/' . $product->img1);
-            $image2 = storage_path('app/public/images2/' . $product->img2);
+        if ($product->img1 != '' && $product->img2 != '') {
+            $image1 = storage_path('app/public/images1/'.$product->img1);
+            $image2 = storage_path('app/public/images2/'.$product->img2);
 
-            //$similarity = Comparator::compare($image1, $image2);
+            // $similarity = app(ImageComparator::class)->compare($image1, $image2);
             $similarity = md5_file($image1) == md5_file($image2);
-            if (!$similarity and $product->similarity > 90) {
+            if (! $similarity and $product->similarity > 90) {
                 print_r($product);
-                print_r("<div>" . md5_file($image1) . "</div>");
-                print_r("<div>" . md5_file($image2) . "</div>");
+                print_r('<div>'.md5_file($image1).'</div>');
+                print_r('<div>'.md5_file($image2).'</div>');
                 exit();
             }
             $product->update([
-                //'title1' => trim(str_replace('в Москве', '', $product->title1)),
-                //'similarity1' => $similarity,
-                //'similarity2' => false,
+                // 'title1' => trim(str_replace('в Москве', '', $product->title1)),
+                // 'similarity1' => $similarity,
+                // 'similarity2' => false,
                 'hash1' => md5_file($image1),
-                'hash2' => md5_file($image2)
+                'hash2' => md5_file($image2),
             ]);
         }
     }
 
     public function similar1($product)
     {
-        if ($product->img1 <> '' && $product->img2 <> '' && $product->similarity1 == 0) {
-            $image1 = storage_path('app/public/images1/' . $product->img1);
-            $image2 = storage_path('app/public/images2/' . $product->img2);
-            $similarity = Comparator::compare($image1, $image2);
+        if ($product->img1 != '' && $product->img2 != '' && $product->similarity1 == 0) {
+            $image1 = storage_path('app/public/images1/'.$product->img1);
+            $image2 = storage_path('app/public/images2/'.$product->img2);
+            $similarity = app(ImageComparator::class)->compare($image1, $image2);
 
             $product->update([
                 'similarity1' => $similarity,
@@ -149,9 +148,9 @@ class TestController extends Controller
 
     public function similar2($product)
     {
-        if ($product->img1 <> '' && $product->img2 <> '') {
-            $image1 = storage_path('app/public/images1/' . $product->img1);
-            $image2 = storage_path('app/public/images2/' . $product->img2);
+        if ($product->img1 != '' && $product->img2 != '') {
+            $image1 = storage_path('app/public/images1/'.$product->img1);
+            $image2 = storage_path('app/public/images2/'.$product->img2);
 
             $product->update([
                 'similarity2' => md5_file($image1) === md5_file($image2),
@@ -166,7 +165,7 @@ class TestController extends Controller
         $url_orig = 'https://stalmetural.ru';
         $url_fake = 'https://smt-group.ru';
 
-        //$products = Product::where('is_complete1', true)->where('is_complete2', true)->where('similarity1', '<', 100)->orderBy('id')->get();
+        // $products = Product::where('is_complete1', true)->where('is_complete2', true)->where('similarity1', '<', 100)->orderBy('id')->get();
         $products = Product::where('is_complete1', true)->where('is_complete2', true)->limit(1000)->orderBy('id')->get();
         $i = 0;
         foreach ($products as $product) {
@@ -174,26 +173,26 @@ class TestController extends Controller
 
             $content .= "
                 <tr>
-                    <td style='border-bottom: 2px solid #000;' rowspan='2'>" . ($i + 1) . "</td>
-                    <td>" . $url_orig . "</td>
-                    <td style='border-bottom: 2px solid #000;' rowspan='2'>" . $product->url . "</td>
-                    <td>" . trim(str_replace('в Москве', '', $product->title1)) . "</td>
-                    <td>" . $product->cost1 . "</td>
-                    <td>" . $product->img1 . "</td>
-                    <td style='border-bottom: 2px solid #000; text-align: center;' rowspan='2'><img height='50px' src='/storage/images1/" . $product->img1 . "' /></td>
-                    <td style='border-bottom: 2px solid #000; text-align: center;' rowspan='2'><img height='50px' src='/storage/images2/" . $product->img2 . "' /></td>
-                    <td style='border-bottom: 2px solid #000; text-align: center;' rowspan='2'>" . $product->description1 . "</td>
-                    <td style='border-bottom: 2px solid #000; text-align: center;' rowspan='2'>" . $product->description2 . "</td>
-                    <td rowspan='2' " . (($product->similarity1 > 90) ? "style='background-color: green; color: #fff; text-align: center;'" : "") . ">" . $product->similarity1 . "</td>
-                    <td rowspan='2' " . (($product->similarity2) ? "style='background-color: green; color: #fff; text-align: center;'" : "") . ">" . (($product->similarity2) ? "Да" : "Нет") . "</td>
+                    <td style='border-bottom: 2px solid #000;' rowspan='2'>".($i + 1).'</td>
+                    <td>'.$url_orig."</td>
+                    <td style='border-bottom: 2px solid #000;' rowspan='2'>".$product->url.'</td>
+                    <td>'.trim(str_replace('в Москве', '', $product->title1)).'</td>
+                    <td>'.$product->cost1.'</td>
+                    <td>'.$product->img1."</td>
+                    <td style='border-bottom: 2px solid #000; text-align: center;' rowspan='2'><img height='50px' src='/storage/images1/".$product->img1."' /></td>
+                    <td style='border-bottom: 2px solid #000; text-align: center;' rowspan='2'><img height='50px' src='/storage/images2/".$product->img2."' /></td>
+                    <td style='border-bottom: 2px solid #000; text-align: center;' rowspan='2'>".$product->description1."</td>
+                    <td style='border-bottom: 2px solid #000; text-align: center;' rowspan='2'>".$product->description2."</td>
+                    <td rowspan='2' ".(($product->similarity1 > 90) ? "style='background-color: green; color: #fff; text-align: center;'" : '').'>'.$product->similarity1."</td>
+                    <td rowspan='2' ".(($product->similarity2) ? "style='background-color: green; color: #fff; text-align: center;'" : '').'>'.(($product->similarity2) ? 'Да' : 'Нет')."</td>
                 </tr>
                 <tr>
-                    <td style='border-bottom: 2px solid #000;'>" . $url_fake . "</td>
-                    <td style='border-bottom: 2px solid #000;'>" . $product->title2 . "</td>
-                    <td style='border-bottom: 2px solid #000;'>" . $product->cost2 . "</td>
-                    <td style='border-bottom: 2px solid #000;'>" . $product->img2 . "</td>
+                    <td style='border-bottom: 2px solid #000;'>".$url_fake."</td>
+                    <td style='border-bottom: 2px solid #000;'>".$product->title2."</td>
+                    <td style='border-bottom: 2px solid #000;'>".$product->cost2."</td>
+                    <td style='border-bottom: 2px solid #000;'>".$product->img2.'</td>
                 </tr>
-            ";
+            ';
         }
 
         print_r("
@@ -205,16 +204,16 @@ class TestController extends Controller
                     <th>Название</th>
                     <th>Цена</th>
                     <th>Картинка</th>
-                    <th>Картинка<br>" . $url_orig . "</th>
-                    <th>Картинка<br>" . $url_fake . "</th>
-                    <th style='width: 200px;'>Описание<br>" . $url_orig . "</th>
-                    <th style='width: 200px;'>Описание<br>" . $url_fake . "</th>
+                    <th>Картинка<br>".$url_orig.'</th>
+                    <th>Картинка<br>'.$url_fake."</th>
+                    <th style='width: 200px;'>Описание<br>".$url_orig."</th>
+                    <th style='width: 200px;'>Описание<br>".$url_fake.'</th>
                     <th>pHash</th>
                     <th>MD5</th>
                 </tr>
-                " . $content . "
+                '.$content.'
             </table>
-        ");
+        ');
     }
 
     public function index()
@@ -365,22 +364,19 @@ class TestController extends Controller
             $this->test($product);
         }*/
 
-        //$this->report();
+        // $this->report();
 
         exit();
-
-
 
         $links = [
             '/catalog/alyuminievyy-list/1185377-alyuminievyy-list-1-2kh3-1-5-amtsm/',
             '/catalog/krug-alyuminievyy/1315980-krug-alyuminievyy-d16t-d8-kh3/',
         ];
 
-
         exit();
         for ($i = 1, $_rows = []; $i < 96; $i++) {
-            $request = HTTP::withoutVerifying()
-                ->get('https://rospatent.gov.ru/ru/patent-attorneys/search/page/' . $i);
+            $request = Http::withoutVerifying()
+                ->get('https://rospatent.gov.ru/ru/patent-attorneys/search/page/'.$i);
 
             $html = $request->body();
 
@@ -391,7 +387,7 @@ class TestController extends Controller
             });
 
             for ($j = 0; $j < count($rows); $j++) {
-                $request = HTTP::withoutVerifying()->get('https://rospatent.gov.ru' . $rows[$j]);
+                $request = Http::withoutVerifying()->get('https://rospatent.gov.ru'.$rows[$j]);
                 $html = $request->body();
 
                 $crawler = new Crawler($html);
@@ -407,14 +403,14 @@ class TestController extends Controller
             sleep(2);
         }
 
-        $filename = 'patents_' . date('Y-m-d_H-i-s') . '.xlsx';
-        $path = storage_path('app/exports/' . $filename);
+        $filename = 'patents_'.date('Y-m-d_H-i-s').'.xlsx';
+        $path = storage_path('app/exports/'.$filename);
 
-        if (!file_exists(dirname($path))) {
+        if (! file_exists(dirname($path))) {
             mkdir(dirname($path), 0755, true);
         }
 
-        return Excel::store(new PatentsExport($_rows), 'exports/' . $filename);
+        return Excel::store(new PatentsExport($_rows), 'exports/'.$filename);
 
         return Excel::download(new PatentsExport($_rows), 'patents.xlsx');
     }
