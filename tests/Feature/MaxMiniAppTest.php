@@ -190,11 +190,11 @@ class MaxMiniAppTest extends TestCase
             ->assertDontSee('test-spreadsheet');
     }
 
-    public function test_records_preserve_all_columns_and_more_than_twenty_rows(): void
+    public function test_records_return_only_requested_fields_and_more_than_twenty_rows(): void
     {
         $rows = [
-            ['Дата', 'Имя', 'Номер', 'Описание', 'Дополнительное поле'],
-            ['10.12.2026', '<script>alert(1)</script>', 'А123ВС163', '', 'Пятый столбец'],
+            ['Дата', 'Имя', 'Номер', 'Телефон', 'Согласие', 'Дом'],
+            ['10.12.2026', '<script>alert(1)</script>', 'А123ВС163', '+79990000000', 'Не отображать', '18'],
             [],
             ['10.12.2026', 'Иван'],
             ...array_fill(0, 25, ['', 'Пётр', 'В456ОР163']),
@@ -202,7 +202,13 @@ class MaxMiniAppTest extends TestCase
         $this->mockRows($rows);
         $this->withHeader('X-Max-Init-Data', $this->signedData())
             ->postJson('/api/max/mini-app/records')->assertOk()
-            ->assertExactJson(['rows' => $rows])
+            ->assertExactJson(['rows' => [
+                ['ФИО', 'Номер машины', 'Номер телефона', 'Номер дома'],
+                ['<script>alert(1)</script>', 'А123ВС163', '+79990000000', '18'],
+                ['', '', '', ''],
+                ['Иван', '', '', ''],
+                ...array_fill(0, 25, ['Пётр', 'В456ОР163', '', '']),
+            ]])
             ->assertHeader('Cache-Control', 'no-store, private');
     }
 

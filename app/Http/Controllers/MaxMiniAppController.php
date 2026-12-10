@@ -40,7 +40,15 @@ class MaxMiniAppController extends Controller
 
     public function records(): JsonResponse
     {
-        return response()->json(['rows' => $this->rows()])
+        $rows = $this->rows();
+        if ($rows !== []) {
+            $rows = [
+                ['ФИО', 'Номер машины', 'Номер телефона', 'Номер дома'],
+                ...array_map(fn (array $row): array => [$row[1] ?? '', $row[2] ?? '', $row[3] ?? '', $row[5] ?? ''], array_slice($rows, 1)),
+            ];
+        }
+
+        return response()->json(['rows' => $rows])
             ->header('Cache-Control', 'no-store');
     }
 
