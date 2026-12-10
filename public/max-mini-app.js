@@ -8,7 +8,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const section = document.querySelector('#results-section');
     const results = document.querySelector('#results');
     const summary = document.querySelector('#results-summary');
+    const recordsButton = document.querySelector('#records-button');
+    const recordsSection = document.querySelector('#records-section');
+    const recordsTable = document.querySelector('#records-table-wrapper');
+    const recordsHead = document.querySelector('#records-head');
+    const recordsBody = document.querySelector('#records-body');
+    const recordsSummary = document.querySelector('#records-summary');
     let initData = '';
+    let authenticated = false;
+    let recordsRequest = 0;
 
     function showStatus(message, error = false) {
         status.textContent = message;
@@ -42,9 +50,81 @@ document.addEventListener('DOMContentLoaded', () => {
             : error.message;
     }
 
-    async function authenticate() {
-        input.disabled = button.disabled = true;
+    function isRecordsView() {
+        return window.location.pathname === main.dataset.recordsUrl;
+    }
+
+    async function loadRecords() {
+        const requestId = ++recordsRequest;
+        recordsTable.hidden = true;
+        recordsSummary.textContent = '';
+        recordsHead.replaceChildren();
+        recordsBody.replaceChildren();
         retry.hidden = true;
+        showStatus('Загружаем все записи…');
+        try {
+            const data = await request(main.dataset.recordsApiUrl);
+            if (requestId !== recordsRequest || !isRecordsView()) return;
+            const columns = data.rows.reduce((count, row) => Math.max(count, row.length), 0);
+            const header = document.createElement('tr');
+            for (let column = 0; column < columns; column++) {
+                const cell = document.createElement('th');
+                cell.scope = 'col';
+                cell.textContent = data.rows[0]?.[column] || `Столбец ${column + 1}`;
+                header.append(cell);
+            }
+            recordsHead.append(header);
+            const body = document.createDocumentFragment();
+            for (const row of data.rows.slice(1)) {
+                const line = document.createElement('tr');
+                for (let column = 0; column < columns; column++) {
+                    const cell = document.createElement('td');
+                    cell.textContent = row[column] ?? '';
+                    line.append(cell);
+                }
+                body.append(line);
+            }
+            recordsBody.append(body);
+            recordsSummary.textContent = columns === 0 ? 'Таблица пока пуста.' : `Всего записей: ${Math.max(0, data.rows.length - 1)}.`;
+            recordsTable.hidden = columns === 0;
+            showStatus('Таблица загружена.');
+            document.querySelector('#records-title').focus();
+        } catch (error) {
+            if (requestId !== recordsRequest || !isRecordsView()) return;
+            showStatus(errorMessage(error), true);
+            retry.textContent = 'Повторить загрузку';
+            retry.hidden = false;
+        }
+    }
+
+    function showView() {
+        const records = isRecordsView();
+        main.classList.toggle('records-view', records);
+        document.querySelector('.search-section').hidden = records;
+        recordsSection.hidden = !records;
+        section.hidden = true;
+        document.title = records ? 'Все записи · Берша' : 'Поиск автомобиля · Берша';
+        if (records && authenticated) {
+            loadRecords();
+        } else if (!records) {
+            recordsRequest++;
+            retry.hidden = true;
+            if (authenticated) showStatus('Вам доступен поиск.');
+        }
+    }
+
+    function navigate(path) {
+        const url = new URL(window.location.href);
+        url.pathname = path;
+        window.history.pushState(null, '', url);
+        showView();
+    }
+
+    async function authenticate() {
+        authenticated = false;
+        input.disabled = button.disabled = recordsButton.disabled = true;
+        retry.hidden = true;
+        retry.textContent = 'Повторить вход';
         showStatus('Проверяем вход через MAX…');
         initData = window.WebApp?.initData || '';
         if (!initData) {
@@ -53,20 +133,30 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         try {
             const data = await request(main.dataset.authUrl);
+            authenticated = true;
             showStatus(data.user.first_name ? `${data.user.first_name}, вам доступен поиск.` : 'Вход выполнен. Вам доступен поиск.');
-            input.disabled = button.disabled = false;
+            input.disabled = button.disabled = recordsButton.disabled = false;
+            if (isRecordsView()) loadRecords();
         } catch (error) {
             showStatus(errorMessage(error), true);
             retry.hidden = false;
         }
     }
 
-    retry.addEventListener('click', authenticate);
+    retry.addEventListener('click', () => authenticated && isRecordsView() ? loadRecords() : authenticate());
+    recordsButton.addEventListener('click', () => navigate(main.dataset.recordsUrl));
+    document.querySelector('#back-to-search').addEventListener('click', () => navigate(main.dataset.homeUrl));
+    document.querySelector('.brand').addEventListener('click', (event) => {
+        event.preventDefault();
+        navigate(main.dataset.homeUrl);
+    });
+    window.addEventListener('popstate', showView);
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
         if (button.disabled || !form.reportValidity()) return;
         button.disabled = true;
         input.disabled = true;
+        recordsButton.disabled = true;
         button.textContent = 'Ищем…';
         section.hidden = true;
         results.replaceChildren();
@@ -91,10 +181,11 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (error) {
             showStatus(errorMessage(error), true);
         } finally {
-            input.disabled = button.disabled = false;
+            input.disabled = button.disabled = recordsButton.disabled = false;
             button.textContent = 'Найти автомобиль';
         }
     });
 
+    showView();
     authenticate();
 });

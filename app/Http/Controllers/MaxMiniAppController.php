@@ -22,19 +22,9 @@ class MaxMiniAppController extends Controller
         ]);
         $number = $this->normalize($validated['number']);
         abort_if(mb_strlen($number) < 3, 422, 'Введите не менее трёх символов номера.');
-        abort_if(config('max.spreadsheet_id') === '', 503, 'Поиск пока не настроен.');
-
-        try {
-            // shortcut: read the sheet per search; add caching if request volume grows.
-            $rows = Sheets::spreadsheet(config('max.spreadsheet_id'))->sheet(config('max.sheet'))->all();
-        } catch (Throwable $exception) {
-            report($exception);
-
-            return response()->json(['message' => 'Не удалось загрузить данные. Попробуйте позже.'], 502);
-        }
 
         $results = [];
-        foreach ($rows as $row) {
+        foreach ($this->rows() as $row) {
             if (! empty($row[2]) && str_contains($this->normalize((string) $row[2]), $number)) {
                 $results[] = [
                     'name' => (string) ($row[1] ?? ''),
@@ -46,6 +36,27 @@ class MaxMiniAppController extends Controller
 
         return response()->json(['results' => array_slice($results, 0, 20), 'total' => count($results)])
             ->header('Cache-Control', 'no-store');
+    }
+
+    public function records(): JsonResponse
+    {
+        return response()->json(['rows' => $this->rows()])
+            ->header('Cache-Control', 'no-store');
+    }
+
+    private function rows(): array
+    {
+        abort_if(config('max.spreadsheet_id') === '', 503, 'Данные таблицы пока не настроены.');
+
+        try {
+            // shortcut: read the sheet per request; add caching if request volume grows.
+            return Sheets::spreadsheet(config('max.spreadsheet_id'))->sheet(config('max.sheet'))->all();
+        } catch (Throwable $exception) {
+            report($exception);
+
+            abort(response()->json(['message' => 'Не удалось загрузить данные. Попробуйте позже.'], 502)
+                ->header('Cache-Control', 'no-store'));
+        }
     }
 
     private function normalize(string $number): string

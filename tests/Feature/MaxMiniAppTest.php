@@ -24,6 +24,7 @@ class MaxMiniAppTest extends TestCase
     {
         $this->get('/max/mini-app')->assertOk()
             ->assertSee('Найти автомобиль')
+            ->assertSee('Просмотр всех записей')
             ->assertSee('https://st.max.ru/js/max-web-app.js', false)
             ->assertDontSee('test-max-token')
             ->assertDontSee('test-spreadsheet');
@@ -178,6 +179,63 @@ class MaxMiniAppTest extends TestCase
         config(['max.spreadsheet_id' => '']);
         Sheets::shouldReceive('spreadsheet')->never();
         $this->search('123')->assertStatus(503);
+    }
+
+    public function test_records_page_contains_no_private_data_before_authentication(): void
+    {
+        Sheets::shouldReceive('spreadsheet')->never();
+        $this->get('/max/mini-app/records')->assertOk()
+            ->assertSee('Все записи')
+            ->assertDontSee('test-max-token')
+            ->assertDontSee('test-spreadsheet');
+    }
+
+    public function test_records_preserve_all_columns_and_more_than_twenty_rows(): void
+    {
+        $rows = [
+            ['Дата', 'Имя', 'Номер', 'Описание', 'Дополнительное поле'],
+            ['10.12.2026', '<script>alert(1)</script>', 'А123ВС163', '', 'Пятый столбец'],
+            [],
+            ['10.12.2026', 'Иван'],
+            ...array_fill(0, 25, ['', 'Пётр', 'В456ОР163']),
+        ];
+        $this->mockRows($rows);
+        $this->withHeader('X-Max-Init-Data', $this->signedData())
+            ->postJson('/api/max/mini-app/records')->assertOk()
+            ->assertExactJson(['rows' => $rows])
+            ->assertHeader('Cache-Control', 'no-store, private');
+    }
+
+    public function test_records_require_authentication_and_allowed_user(): void
+    {
+        Sheets::shouldReceive('spreadsheet')->never();
+        $this->postJson('/api/max/mini-app/records')->assertUnauthorized();
+        config(['max.allowed_user_ids' => []]);
+        $this->withHeader('X-Max-Init-Data', $this->signedData())
+            ->postJson('/api/max/mini-app/records')->assertForbidden();
+    }
+
+    public function test_empty_table_is_returned_without_error(): void
+    {
+        $this->mockRows([]);
+        $this->withHeader('X-Max-Init-Data', $this->signedData())
+            ->postJson('/api/max/mini-app/records')->assertOk()->assertExactJson(['rows' => []]);
+    }
+
+    public function test_records_handle_google_failure_without_exposing_details(): void
+    {
+        $this->mockRowsFailure();
+        $this->withHeader('X-Max-Init-Data', $this->signedData())
+            ->postJson('/api/max/mini-app/records')->assertStatus(502)
+            ->assertExactJson(['message' => 'Не удалось загрузить данные. Попробуйте позже.']);
+    }
+
+    public function test_records_require_spreadsheet_configuration(): void
+    {
+        config(['max.spreadsheet_id' => '']);
+        Sheets::shouldReceive('spreadsheet')->never();
+        $this->withHeader('X-Max-Init-Data', $this->signedData())
+            ->postJson('/api/max/mini-app/records')->assertStatus(503);
     }
 
     private function search(string $number): TestResponse

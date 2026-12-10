@@ -23,4 +23,5 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 Route::prefix('max/mini-app')->middleware([ValidateMaxInitData::class, 'throttle:20,1'])->group(function () {
     Route::post('/auth', [MaxMiniAppController::class, 'auth'])->name('max.mini-app.auth');
     Route::post('/search', [MaxMiniAppController::class, 'search'])->name('max.mini-app.search');
+    Route::post('/records', [MaxMiniAppController::class, 'records'])->name('max.mini-app.records-data');
 });

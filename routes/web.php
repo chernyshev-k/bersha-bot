@@ -21,6 +21,7 @@ Route::get('/', function () {
 Route::post('/webhook', WebhookController::class);
 
 Route::view('/max/mini-app', 'max.mini-app')->name('max.mini-app');
+Route::view('/max/mini-app/records', 'max.mini-app')->name('max.mini-app.records');
 
 Route::post('/search_auto', function () {
     return response('OK', 200);
