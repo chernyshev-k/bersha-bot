@@ -131,16 +131,16 @@ class MaxMiniAppTest extends TestCase
     public function test_search_matches_numbers_without_spaces_and_handles_short_rows(): void
     {
         $this->mockRows([
-            ['Дата', 'Имя', 'Номер', 'Описание'],
-            ['', 'Иван', 'а 123 вс 163', 'Синий автомобиль'],
+            ['Дата', 'Имя', 'Номер', 'Описание', 'Согласие', 'Дом'],
+            ['', 'Иван', 'а 123 вс 163', 'Синий автомобиль', 'Да', ' 12А '],
             ['', 'Другой', 'В456ОР163', 'Белый автомобиль'],
             ['', 'Пётр', 'А123ВС777'],
             [],
         ]);
         $this->search('а123')->assertOk()->assertExactJson([
             'results' => [
-                ['name' => 'Иван', 'number' => 'а 123 вс 163', 'details' => 'Синий автомобиль'],
-                ['name' => 'Пётр', 'number' => 'А123ВС777', 'details' => ''],
+                ['name' => 'Иван', 'number' => 'а 123 вс 163', 'details' => 'Синий автомобиль', 'house' => '12А'],
+                ['name' => 'Пётр', 'number' => 'А123ВС777', 'details' => '', 'house' => ''],
             ],
             'total' => 2,
         ]);

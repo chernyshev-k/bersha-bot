@@ -30,6 +30,7 @@ class MaxMiniAppController extends Controller
                     'name' => (string) ($row[1] ?? ''),
                     'number' => (string) $row[2],
                     'details' => (string) ($row[3] ?? ''),
+                    'house' => trim((string) ($row[5] ?? '')),
                 ];
             }
         }

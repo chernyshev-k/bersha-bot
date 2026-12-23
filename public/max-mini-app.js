@@ -165,7 +165,11 @@ document.addEventListener('DOMContentLoaded', () => {
             const data = await request(main.dataset.searchUrl, { number: input.value.trim() });
             for (const result of data.results) {
                 const item = document.createElement('li');
-                for (const [tag, value] of [['strong', result.number], ['p', result.name], ['p', result.details]]) {
+                const fields = [['strong', result.number], ['p', result.name], ['p', result.details]];
+                if (result.house) {
+                    fields.push(['p', `Дом: ${result.house}`]);
+                }
+                for (const [tag, value] of fields) {
                     const element = document.createElement(tag);
                     element.textContent = value;
                     item.append(element);
